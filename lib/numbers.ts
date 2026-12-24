@@ -9,7 +9,8 @@
  *  - list ordinals at the start of a line are skipped
  *  - signs are dropped (magnitudes only)
  *  - values are compared rounded to 1 decimal
- * Additions here (not in the origin): `flattenNumbers` and `findUngroundedNumbers`.
+ * Additions here (not in the origin): `flattenNumbers`, `flattenStrings` and `findUngroundedNumbers`
+ * (see its comment for what prose may contain).
  */
 
 /** Numeric tokens; a thousands-separated run ("3,277.99") is one token. */
@@ -46,8 +47,6 @@ export function extractNumbers(text: string, opts: { ignore?: number[]; includeA
 
 export const round1 = (n: number): number => Math.round(Math.abs(n) * 10 + 1e-9) / 10;
 
-/** Section numbers the case-study headings might use ("## 1. Problem" .. "## 6. ..."), plus 10 and 11 for headroom. */
-export const SECTION_NUMBERS: readonly number[] = [1, 2, 3, 4, 5, 6, 10, 11];
 /** Years are allowed anywhere: 2000-2099. */
 export const isYear = (n: number): boolean => Number.isInteger(n) && n >= 2000 && n <= 2099;
 
@@ -59,13 +58,37 @@ export function flattenNumbers(value: unknown): number[] {
   return [];
 }
 
+/** Every string value in a parsed JSON document, at any depth. */
+export function flattenStrings(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(flattenStrings);
+  if (value && typeof value === "object") return Object.values(value).flatMap(flattenStrings);
+  return [];
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /**
  * Raw tokens in `text` that count under the extraction rule but match no data value (rounded to 1
- * decimal), no year, and no section number. URLs are removed before scanning. Empty array means every number is backed by data.
+ * decimal) and no year (2000-2099). Before scanning, these are removed (so they never flag):
+ *  - data dates: any "YYYY-MM-DD" string value in the data files, as a whole string (other dates still flag)
+ *  - URLs (http/https, up to whitespace or a closing bracket/quote)
+ *  - the handle "yumad101" (case-insensitive), also inside bare github.com/yumad101/... links
+ *  - JSX/HTML tags, keeping the text between them
+ *  - a heading's number prefix ("## 2. Discovery")
+ * List ordinals at line start and single digits are skipped by the inherited grader rule.
+ *
+ * Writing prose that passes: use numbers that appear in content/data/*.json, write data dates exactly
+ * as they appear there, and spell out other small numbers or keep them to one digit.
  */
-export function findUngroundedNumbers(text: string, dataValues: number[]): string[] {
-  // URLs are identifiers, not claims ("github.com/yumad101/..."), so they are not scanned.
-  text = text.replace(/https?:\/\/\S+/g, " ");
-  const known = new Set([...dataValues, ...SECTION_NUMBERS].map(round1));
+export function findUngroundedNumbers(text: string, dataValues: number[], dataStrings: string[] = []): string[] {
+  for (const d of new Set(dataStrings.filter((x) => DATE.test(x)))) text = text.replace(new RegExp(escapeRe(d), "g"), " ");
+  text = text
+    .replace(/https?:\/\/[^\s)\]"'<>]+/g, " ")
+    .replace(/yumad101/gi, " ")
+    .replace(/<\/?[A-Za-z][^>]*>/g, " ")
+    .replace(/^#{1,6}\s*\d+[.)]?\s/gm, "");
+  const known = new Set(dataValues.map(round1));
   return [...scan(text)].filter((t) => t.counts && !isYear(t.value) && !known.has(round1(t.value))).map((t) => t.raw);
 }
