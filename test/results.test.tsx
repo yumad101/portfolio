@@ -56,11 +56,17 @@ describe("ResultsView", () => {
     const html = renderToStaticMarkup(<ResultsView results={loadResults("data/sleeper-evals.json")} />);
     expect(html).toContain("Evals pending");
     expect(html).not.toContain("<table");
+    expect(html).not.toContain('role="status"');
+    // the status is not repeated when it only says "evals pending"
+    expect(html.match(/evals pending/gi)).toHaveLength(1);
+    const other = renderToStaticMarkup(<ResultsView results={{ kind: "pending", source: "data/sleeper-evals.json", status: "running on CI" }} />);
+    expect(other).toContain("running on CI");
   });
 
   it("renders a summary table with a column per key and exact values", () => {
     const html = renderToStaticMarkup(<ResultsView results={parseResults("data/sleeper-evals.json", summaryDoc)} />);
     expect(html).toContain("<table");
+    expect(html).toMatch(/<caption class="sr-only">[^<]+<\/caption>/);
     for (const s of ["Pass rate", "Cost per task", "p50 latency (ms)", "Judge score", "claude-sonnet-5-5", "0.0123", "1,450", "2,210"]) {
       expect(html).toContain(s);
     }
@@ -72,5 +78,6 @@ describe("ResultsView", () => {
     const html = renderToStaticMarkup(<ResultsView results={loadResults("data/job-pipeline-stats.json")} />);
     expect(html).toContain("1,847");
     expect(html).toContain("America/Los_Angeles");
+    expect(html).toMatch(/<caption class="sr-only">[^<]+<\/caption>/);
   });
 });

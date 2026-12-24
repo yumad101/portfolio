@@ -38,6 +38,13 @@ describe("profile", () => {
     const bad = contactLinks({ ...profile, email: "tel:5551234567", linkedin: "javascript:alert(1)" });
     expect(bad.map((l) => l.label)).toEqual(["GitHub"]);
     expect(contactLinks({ ...filled, linkedin: "https://example.com/in/x" }).map((l) => l.label)).toEqual(["Email", "GitHub"]);
+    for (const email of ["a@b.co?bcc=x.com", "javascript:alert(1)@x.com", "javascript:a@b.co", "a b@c.co", "a@b", "<a@b.co>"]) {
+      expect(contactLinks({ ...filled, email }).map((l) => l.label), email).toEqual(["LinkedIn", "GitHub"]);
+    }
+    expect(contactLinks({ ...filled, email: "first.last+tag@sub.example.org" })[0]).toEqual({
+      label: "Email",
+      href: "mailto:first.last+tag@sub.example.org",
+    });
   });
 
   it("never produces a tel: link", () => {

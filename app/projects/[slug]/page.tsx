@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Metric } from "@/components/Metric";
 import { profile } from "@/content/profile";
 import { isTodo } from "@/lib/profile";
-import { getProject, getProjects } from "@/lib/projects";
+import { getProject, getProjects, resolveMetric } from "@/lib/projects";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -34,7 +34,8 @@ export default async function CaseStudy({ params }: Params) {
         </header>
         <div className="case">
           <aside className="facts" aria-label="Project facts">
-            <Metric project={meta} />
+            {/* A status string ("evals pending") is already stated in Results; only a number earns the rail. */}
+            {typeof resolveMetric(meta.metric.source) === "number" ? <Metric project={meta} /> : null}
             <ul className="tags" aria-label="Tags">
               {meta.tags.map((t) => (
                 <li key={t}>{t}</li>
@@ -43,12 +44,14 @@ export default async function CaseStudy({ params }: Params) {
             <ul className="links">
               <li>
                 <a className="primary" href={meta.repo}>
-                  Repo
+                  Repo<span className="sr-only">: {meta.title}</span>
                 </a>
               </li>
               {meta.demo ? (
                 <li>
-                  <a href={meta.demo}>Demo</a>
+                  <a href={meta.demo}>
+                    Demo<span className="sr-only">: {meta.title}</span>
+                  </a>
                 </li>
               ) : null}
             </ul>

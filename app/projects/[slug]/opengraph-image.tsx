@@ -2,16 +2,20 @@ import { profile } from "@/content/profile";
 import { OG_SIZE, ogImage } from "@/lib/og";
 import { getProjects } from "@/lib/projects";
 
-export const alt = "Case study";
-export const size = OG_SIZE;
 export const contentType = "image/png";
 
 export function generateStaticParams() {
   return getProjects().map((p) => ({ slug: p.slug }));
 }
 
-export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
+const titleFor = (slug: string): string => getProjects().find((p) => p.slug === slug)?.title ?? profile.name;
+
+/** One card per case study, with an alt that names the project. */
+export function generateImageMetadata({ params }: { params: { slug: string } }) {
+  return [{ id: "card", alt: `${titleFor(params.slug)}, a case study by ${profile.name}`, size: OG_SIZE, contentType }];
+}
+
+export default async function Image({ params }: { params: Promise<{ slug: string }>; id: Promise<string> }) {
   const { slug } = await params;
-  const project = getProjects().find((p) => p.slug === slug);
-  return ogImage(project?.title ?? profile.name, profile.name);
+  return ogImage(titleFor(slug), profile.name);
 }

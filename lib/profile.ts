@@ -25,7 +25,7 @@ export interface ContactLink {
 /** True while a value is still a placeholder. */
 export const isTodo = (value: string): boolean => /\bTODO\(/.test(value);
 
-const EMAIL = /^[^\s@:/]+@[^\s@:/]+\.[a-z]{2,}$/i;
+const EMAIL = /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/;
 const LINKEDIN = /^https:\/\/(www\.)?linkedin\.com\/in\/[\w-]+\/?$/;
 const GITHUB = /^https:\/\/github\.com\/[\w-]+\/?$/;
 

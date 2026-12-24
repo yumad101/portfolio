@@ -131,8 +131,8 @@ describe("number check allowances", () => {
     expect(ungrounded("<Stat value={603} />")).toEqual([]);
   });
   it("strips a data date only at digit boundaries", () => {
-    expect(ungrounded("ref 52026-10-21")).not.toEqual([]);
-    expect(ungrounded("2026-10-2133")).not.toEqual([]);
+    expect(ungrounded("ref 52026-10-21")).toEqual(["52026", "10", "21"]);
+    expect(ungrounded("2026-10-2133")).toEqual(["10", "2133"]);
     expect(ungrounded("(2026-10-21).")).toEqual([]);
   });
 });

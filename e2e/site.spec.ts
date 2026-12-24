@@ -12,7 +12,7 @@ test("home shows ≥2 cards with metrics", async ({ page }) => {
   expect(await cards.count()).toBeGreaterThanOrEqual(2);
   for (const card of await cards.all()) {
     await expect(card.getByRole("heading", { level: 3 })).not.toBeEmpty();
-    await expect(card.getByTestId("metric").locator(".metric-value")).not.toBeEmpty();
+    await expect(card.getByTestId("metric").locator(".metric-value, .metric-text")).not.toBeEmpty();
     await expect(card.getByRole("link", { name: /^Case study/ })).toHaveAttribute("href", /^\/projects\//);
   }
 });
@@ -48,6 +48,8 @@ test("no tel: links", async ({ page }) => {
   for (const url of PAGES) {
     await page.goto(url);
     await expect(page.locator('a[href^="tel:" i]')).toHaveCount(0);
-    expect(await page.content(), url).not.toMatch(/tel:/i);
+    // Every href on the page, not the text, so a word like "Intel:" cannot trip it.
+    const hrefs = await page.locator("[href]").evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""));
+    expect(hrefs.filter((h) => /^\s*tel:/i.test(h)), url).toEqual([]);
   }
 });
