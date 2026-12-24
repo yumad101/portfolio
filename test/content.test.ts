@@ -4,6 +4,7 @@ import path from "node:path";
 import matter from "gray-matter";
 import { getProjects, resolveMetric, SECTION_HEADINGS, Project } from "@/lib/projects";
 import { extractNumbers, flattenNumbers, flattenStrings, findUngroundedNumbers } from "@/lib/numbers";
+import { profile } from "@/content/profile";
 
 const ROOT = path.join(__dirname, "..");
 const PROJECT_DIR = path.join(ROOT, "content/projects");
@@ -61,6 +62,23 @@ describe("content model", () => {
     }
   });
 
+  it("numbers in the home-page copy (content/profile.ts) appear in data files", () => {
+    const strings = flattenStrings(profile);
+    expect(strings.length).toBeGreaterThanOrEqual(10);
+    for (const s of strings) expect(ungrounded(s), s).toEqual([]);
+  });
+
+  it("the profile check catches an ungrounded number (negative test)", () => {
+    const edited = { ...profile, pitch: "Shipped 37 agents", experience: [...profile.experience.slice(0, 3), "Led 12 people"] };
+    expect(flattenStrings(edited).flatMap(ungrounded)).toEqual(["37", "12"]);
+  });
+
+  it("the profile has no phone number or tel: link", () => {
+    const text = flattenStrings(profile).join("\n");
+    expect(text).not.toMatch(/tel:/i);
+    expect(text).not.toMatch(/\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/);
+  });
+
   it("flags a number that is not in the data files (negative test)", () => {
     const fixture = "---\ntitle: Demo\n---\n## Results\nThe agent answered 97.5 questions and cost 1,234 dollars in 2026.\n";
     expect(ungrounded(fixture)).toEqual(["97.5", "1,234"]);
@@ -88,7 +106,13 @@ describe("number check allowances", () => {
     expect(ungrounded("11 runs")).toEqual(["11"]);
   });
   it("allows a heading number prefix only", () => {
-    expect(ungrounded("## 2. Discovery\n### 3) Next")).toEqual([]);
+    expect(ungrounded("## 2. Discovery\n### 3) Next\n## 12. Later")).toEqual([]);
+  });
+  it("a heading prefix is one or two digits plus . or ) (not any leading number)", () => {
+    expect(ungrounded("## 1900 postings")).toEqual(["1900"]);
+    expect(ungrounded("## 1900. postings")).toEqual(["1900"]);
+    expect(ungrounded("### 44 applications")).toEqual([]); // grounded value, still fine
+    expect(ungrounded("## 37 things")).toEqual(["37"]);
   });
   it("ignores digits inside URLs but not a number after one", () => {
     expect(ungrounded("see https://github.com/yumad101/x7a9")).toEqual([]);
@@ -98,7 +122,18 @@ describe("number check allowances", () => {
     expect(ungrounded("github.com/yumad101/repo and YuMad101")).toEqual([]);
   });
   it("ignores markup but keeps text between tags", () => {
-    expect(ungrounded('<Callout size={24} className="w-12">1,900 postings</Callout>')).toEqual(["1,900"]);
+    expect(ungrounded('<Callout className="w-12">1,900 postings</Callout>')).toEqual(["1,900"]);
+  });
+  it("keeps numbers inside {...} attribute expressions, drops quoted attribute strings", () => {
+    expect(ungrounded("<Stat value={1900} />")).toEqual(["1900"]);
+    expect(ungrounded('<Callout size={24} className="w-12">1,900 postings</Callout>')).toEqual(["24", "1,900"]);
+    expect(ungrounded('<div className="w-12 h-16" data-x="99">text</div>')).toEqual([]);
+    expect(ungrounded("<Stat value={603} />")).toEqual([]);
+  });
+  it("strips a data date only at digit boundaries", () => {
+    expect(ungrounded("ref 52026-10-21")).not.toEqual([]);
+    expect(ungrounded("2026-10-2133")).not.toEqual([]);
+    expect(ungrounded("(2026-10-21).")).toEqual([]);
   });
 });
 
